@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Лабиринт</title>
+  <style>
+    html,body{
+      height:100%;
+      margin:0;
+      font-family:Arial,Helvetica,sans-serif;
+      background:#111;
+      color:#eee;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+      gap:10px;
+      user-select:none;
+      touch-action:none;
+    }
+    canvas{
+      background:#222;
+      border:6px solid #444;
+      image-rendering:pixelated;
+    }
+    .controls, .mobile-controls{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:center;
+    }
+    button,select{
+      padding:8px 12px;
+      border-radius:6px;
+      border:0;
+      background:#2b6;
+      cursor:pointer;
+      color:#fff;
+      font-size:16px;
+    }
+    button:hover,select:hover{filter:brightness(1.05);}
+    .info{font-size:13px;color:#bbb;text-align:center;}
+    .mobile-controls{
+      margin-top:10px;
+      flex-direction:column;
+    }
+    .arrows-row{
+      display:flex;
+      justify-content:center;
+      gap:20px;
+    }
+    .arrow-btn{
+      width:60px;
+      height:60px;
+      font-size:28px;
+      background:#2b6;
+      border-radius:12px;
+      border:none;
+    }
+    .arrow-btn:active{filter:brightness(1.2);}
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div class="controls">
+      <select id="sizeSelect">
+        <option value="20">20×20</option>
+        <option value="30">30×30</option>
+        <option value="50" selected>50×50</option>
+      </select>
+      <button id="genBtn">Сгенерировать лабиринт</button>
+      <div class="info">Управление стрелками или кнопками ниже. Игрок — синий квадрат, выход — жёлтая клетка.</div>
+    </div>
+    <canvas id="c"></canvas>
+
+    <!-- Мобильные стрелки -->
+    <div class="mobile-controls">
+      <div class="arrows-row">
+        <button class="arrow-btn" id="up">↑</button>
+      </div>
+      <div class="arrows-row">
+        <button class="arrow-btn" id="left">←</button>
+        <button class="arrow-btn" id="down">↓</button>
+        <button class="arrow-btn" id="right">→</button>
+      </div>
+    </div>
+
+    <div class="info">При прохождении автоматически начнётся следующий лабиринт.</div>
+  </div>
+
+<script>
+const DISPLAY_SIZE = 600;
+let TARGET_GRID = 50;
+let grid = [];
+let player = {x:0,y:0};
+let exitCell = {x:0,y:0};
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+canvas.width = DISPLAY_SIZE;
+canvas.height = DISPLAY_SIZE;
+
+function makeEmptyGrid(n){
+  const a = new Array(n);
+  for(let i=0;i<n;i++){ a[i] = new Array(n).fill(0); }
+  return a;
+}
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+function generateMaze(n){
+  if(n%2===0) n--;
+  const g = makeEmptyGrid(n);
+  const stack = [];
+  const start = {x:1,y:1};
+  g[start.y][start.x] = 1;
+  stack.push(start);
+
+  while(stack.length){
+    const cur = stack[stack.length-1];
+    const dirs = shuffle([[0,-2],[2,0],[0,2],[-2,0]]);
+    let carved = false;
+    for(const d of dirs){
+      const nx = cur.x + d[0];
+      const ny = cur.y + d[1];
+      if(nx>0 && nx<n-1 && ny>0 && ny<n-1 && g[ny][nx] === 0){
+        const wx = cur.x + d[0]/2;
+        const wy = cur.y + d[1]/2;
+        g[wy][wx] = 1;
+        g[ny][nx] = 1;
+        stack.push({x:nx,y:ny});
+        carved = true;
+        break;
+      }
+    }
+    if(!carved) stack.pop();
+  }
+  return g;
+}
+
+function padToTarget(gInner, target){
+  const out = new Array(target);
+  for(let y=0;y<target;y++){
+    out[y] = new Array(target).fill(0);
+    for(let x=0;x<target;x++){
+      if(x<gInner.length && y<gInner.length) out[y][x] = gInner[y][x];
+      else out[y][x] = 0;
+    }
+  }
+  return out;
+}
+
+function findCenterCell(g){
+  const cx = Math.floor((TARGET_GRID-1)/2);
+  const cy = Math.floor((TARGET_GRID-1)/2);
+  if(g[cy][cx]===1) return {x:cx,y:cy};
+  for(let r=1;r<TARGET_GRID;r++){
+    for(let dy=-r;dy<=r;dy++){
+      for(let dx=-r;dx<=r;dx++){
+        const x=cx+dx,y=cy+dy;
+        if(x>=0&&x<TARGET_GRID&&y>=0&&y<TARGET_GRID&&g[y][x]===1)return{x,y};
+      }
+    }
+  }
+  return {x:cx,y:cy};
+}
+
+function createEntranceExit(g){
+  let entranceX=null;
+  for(let x=1;x<TARGET_GRID-1;x++){
+    if(g[1][x]===1){entranceX=x;break;}
+  }
+  if(!entranceX) entranceX=1;
+  g[0][entranceX]=1;
+  let exitY=null;
+  for(let y=1;y<TARGET_GRID-1;y++){
+    if(g[y][TARGET_GRID-2]===1){exitY=y;break;}
+  }
+  if(!exitY) exitY=TARGET_GRID-2;
+  g[exitY][TARGET_GRID-1]=1;
+  return{exit:{x:TARGET_GRID-1,y:exitY}};
+}
+
+function draw(){
+  const cellSize = Math.floor(DISPLAY_SIZE / TARGET_GRID);
+  const totalPixel = cellSize * TARGET_GRID;
+  const offsetX = Math.floor((DISPLAY_SIZE - totalPixel)/2);
+  const offsetY = Math.floor((DISPLAY_SIZE - totalPixel)/2);
+  ctx.fillStyle='#222';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let y=0;y<TARGET_GRID;y++){
+    for(let x=0;x<TARGET_GRID;x++){
+      ctx.fillStyle = grid[y][x]===0 ? '#0b3' : '#222';
+      ctx.fillRect(offsetX+x*cellSize,offsetY+y*cellSize,cellSize,cellSize);
+    }
+  }
+  ctx.fillStyle='#ff6';
+  ctx.fillRect(offsetX+exitCell.x*cellSize,offsetY+exitCell.y*cellSize,cellSize,cellSize);
+  ctx.fillStyle='#06f';
+  ctx.fillRect(offsetX+player.x*cellSize+1,offsetY+player.y*cellSize+1,cellSize-2,cellSize-2);
+}
+
+function generateAndStart(){
+  const inner = generateMaze(TARGET_GRID);
+  grid = padToTarget(inner,TARGET_GRID);
+  const pts = createEntranceExit(grid);
+  player = findCenterCell(grid);
+  exitCell = pts.exit;
+  draw();
+}
+
+function move(dx, dy){
+  const nx=player.x+dx, ny=player.y+dy;
+  if(nx>=0&&nx<TARGET_GRID&&ny>=0&&ny<TARGET_GRID&&grid[ny][nx]===1){
+    player.x=nx;player.y=ny;draw();checkWin();
+  }
+}
+
+function checkWin(){
+  if(player.x===exitCell.x&&player.y===exitCell.y){
+    setTimeout(()=>{
+      alert('Вы нашли выход!');
+      generateAndStart(); // автоматический переход к следующему
+    },100);
+  }
+}
+
+window.addEventListener('keydown',(e)=>{
+  const k=e.key;
+  if(k==='ArrowUp') move(0,-1);
+  else if(k==='ArrowDown') move(0,1);
+  else if(k==='ArrowLeft') move(-1,0);
+  else if(k==='ArrowRight') move(1,0);
+});
+
+document.getElementById('genBtn').addEventListener('click',()=>{
+  TARGET_GRID=parseInt(document.getElementById('sizeSelect').value);
+  generateAndStart();
+});
+
+// мобильные кнопки
+document.getElementById('up').addEventListener('click',()=>move(0,-1));
+document.getElementById('down').addEventListener('click',()=>move(0,1));
+document.getElementById('left').addEventListener('click',()=>move(-1,0));
+document.getElementById('right').addEventListener('click',()=>move(1,0));
+
+generateAndStart();
+</script>
+</body>
+</html>
