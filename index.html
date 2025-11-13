@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>Лабиринт</title>
   <style>
     html,body{
@@ -23,6 +23,10 @@
       background:#222;
       border:6px solid #444;
       image-rendering:pixelated;
+      width:100%;
+      max-width:700px;
+      height:auto;
+      aspect-ratio:1/1;
     }
     .controls, .mobile-controls{
       display:flex;
@@ -71,11 +75,10 @@
         <option value="50" selected>50×50</option>
       </select>
       <button id="genBtn">Сгенерировать лабиринт</button>
-      <div class="info">Управление стрелками или кнопками ниже. Игрок — синий квадрат, выход — жёлтая клетка.</div>
+      <div class="info">Игрок — синий квадрат, выход — жёлтая клетка. Управляйте стрелками или кнопками ниже.</div>
     </div>
     <canvas id="c"></canvas>
 
-    <!-- Мобильные стрелки -->
     <div class="mobile-controls">
       <div class="arrows-row">
         <button class="arrow-btn" id="up">↑</button>
@@ -87,19 +90,28 @@
       </div>
     </div>
 
-    <div class="info">При прохождении автоматически начнётся следующий лабиринт.</div>
+    <div class="info">После прохождения автоматически создаётся новый лабиринт.</div>
   </div>
 
 <script>
-const DISPLAY_SIZE = 600;
 let TARGET_GRID = 50;
 let grid = [];
 let player = {x:0,y:0};
 let exitCell = {x:0,y:0};
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-canvas.width = DISPLAY_SIZE;
-canvas.height = DISPLAY_SIZE;
+
+function updateCanvasSize(){
+  const width = Math.min(window.innerWidth - 20, 700);
+  canvas.width = width;
+  canvas.height = width;
+}
+
+updateCanvasSize();
+window.addEventListener('resize',()=>{
+  updateCanvasSize();
+  draw();
+});
 
 function makeEmptyGrid(n){
   const a = new Array(n);
@@ -189,22 +201,19 @@ function createEntranceExit(g){
 }
 
 function draw(){
-  const cellSize = Math.floor(DISPLAY_SIZE / TARGET_GRID);
-  const totalPixel = cellSize * TARGET_GRID;
-  const offsetX = Math.floor((DISPLAY_SIZE - totalPixel)/2);
-  const offsetY = Math.floor((DISPLAY_SIZE - totalPixel)/2);
+  const cellSize = canvas.width / TARGET_GRID;
   ctx.fillStyle='#222';
   ctx.fillRect(0,0,canvas.width,canvas.height);
   for(let y=0;y<TARGET_GRID;y++){
     for(let x=0;x<TARGET_GRID;x++){
       ctx.fillStyle = grid[y][x]===0 ? '#0b3' : '#222';
-      ctx.fillRect(offsetX+x*cellSize,offsetY+y*cellSize,cellSize,cellSize);
+      ctx.fillRect(x*cellSize,y*cellSize,cellSize,cellSize);
     }
   }
   ctx.fillStyle='#ff6';
-  ctx.fillRect(offsetX+exitCell.x*cellSize,offsetY+exitCell.y*cellSize,cellSize,cellSize);
+  ctx.fillRect(exitCell.x*cellSize,exitCell.y*cellSize,cellSize,cellSize);
   ctx.fillStyle='#06f';
-  ctx.fillRect(offsetX+player.x*cellSize+1,offsetY+player.y*cellSize+1,cellSize-2,cellSize-2);
+  ctx.fillRect(player.x*cellSize+1,player.y*cellSize+1,cellSize-2,cellSize-2);
 }
 
 function generateAndStart(){
@@ -227,7 +236,7 @@ function checkWin(){
   if(player.x===exitCell.x&&player.y===exitCell.y){
     setTimeout(()=>{
       alert('Вы нашли выход!');
-      generateAndStart(); // автоматический переход к следующему
+      generateAndStart();
     },100);
   }
 }
@@ -245,7 +254,6 @@ document.getElementById('genBtn').addEventListener('click',()=>{
   generateAndStart();
 });
 
-// мобильные кнопки
 document.getElementById('up').addEventListener('click',()=>move(0,-1));
 document.getElementById('down').addEventListener('click',()=>move(0,1));
 document.getElementById('left').addEventListener('click',()=>move(-1,0));
